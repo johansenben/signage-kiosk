@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signage Kiosk</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <iframe id="signage"></iframe>
+
+    <script>
+        // Configuration
+        const DEFAULT_URL = "/default";
+        const API_URL = "/url";
+        const CHECK_INTERVAL = 60 * 1000;
+
+        const iframe = document.getElementById("signage");
+
+        let currentUrl = DEFAULT_URL;
+
+        // Load the default URL immediately
+        iframe.src = DEFAULT_URL;
+
+        async function checkForUpdates() {
+            try {
+                const response = await fetch(API_URL, {
+                    method: "GET",
+                    cache: "no-store"
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                if (data.url === "default")
+                  data.url = DEFAULT_URL; 
+
+                // Expecting API response: { "url": "https://example.com" }
+                let newUrl = data.url;
+
+                if (!newUrl || typeof newUrl !== "string") {
+                    throw new Error("Invalid URL received from API");
+                }
+
+                //if google slide -> full screen without arrows
+                if (newUrl.includes("docs.google.com/presentation/")) {
+                    const url = new URL(newUrl);
+                    url.searchParams.set("rm", "minimal");
+                    newUrl = url.toString().replace("/pub", "/pubembed");
+                }
+
+                // Only reload iframe if URL has changed
+                if (newUrl !== currentUrl) {
+                    currentUrl = newUrl;
+                    iframe.src = newUrl;
+                }
+
+            } catch (error) {
+                console.error("Signage update failed:", error);
+                // Keep displaying the currently loaded URL
+            }
+        }
+
+        // Check immediately, then every minute
+        checkForUpdates();
+        setInterval(checkForUpdates, CHECK_INTERVAL);
+    </script>
+
+</body>
+</html>
