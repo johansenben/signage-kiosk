@@ -1,16 +1,37 @@
 const express = require("express");
 const path = require('path');
+const fs = require("fs/promises")
 
-const PORT = 5001;
+const PUBLIC_PORT = 5001;
+const MANAGEMENT_PORT = 5002;
 const defaultUrl = "/default";
 
 
 let deviceGroups = {}
-const getGroups = () => deviceGroups;
-const groupExists = (group) => deviceGroups[group] !== undefined;
-const getGroupURL = (group) => deviceGroups[group];
-const setGroupUrl = (group, url) => deviceGroups[group] = url;
-const deleteGroup = (group) => delete deviceGroups[group];
+const getGroups = async () => {
+  try {
+    const content = await fs.readFile("data/groups.json", 'utf8');
+    return JSON.parse(content);
+  } catch (error) {console.error(error)
+    return {};
+  }
+}
+const groupExists = async (group) => (await getGroups())[group] !== undefined;
+const getGroupURL = async (group) => (await getGroups())[group];
+const setGroupUrl = async (group, url) => {
+  let groups = await getGroups();
+  groups[group] = url;
+  try {
+    await fs.writeFile('data/groups.json', JSON.stringify(groups, null, 2), 'utf8');
+  } catch (err) {}
+}
+const deleteGroup = async (group) => {
+  let groups = await getGroups();
+  delete groups[group];
+  try {
+    await fs.writeFile('data/groups.json', JSON.stringify(groups, null, 2), 'utf8');
+  } catch (err) {}
+};
 
 const app = express();
 app.set('view engine', 'ejs');
@@ -19,62 +40,60 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get("/groups/add/:group", (req, res) => {
-  const group = req.params?.group;
-  if (!group || groupExists(group))
-    return res.status(400).send("Can't add group");
-  setGroupUrl(group, defaultUrl);
-  return res.status(201).send("Group created");
-});
+const managementApp = express();
+managementApp.set('view engine', 'ejs');
+managementApp.set('views', path.join(__dirname, 'views'));
+managementApp.use(express.json());
+managementApp.use(express.urlencoded({ extended: true }));
 
-app.post("/groups/add", (req, res) => {
+managementApp.post("/groups/add", async (req, res) => {
   const group = req.body?.group;
-  if (!group || groupExists(group))
+  if (!group || await groupExists(group))
     return res.status(400).send("Can't add group");
-  setGroupUrl(group, defaultUrl);
+  await setGroupUrl(group, defaultUrl);
   res.redirect("/manage/groups");
 });
-app.post("/groups/delete/:group", (req, res) => {
+managementApp.post("/groups/delete/:group", (req, res) => {
   const group = req.params?.group;
   deleteGroup(group);
   res.redirect("/manage/groups");
 });
-app.get("/manage/groups", (req, res) => {
+managementApp.get("/manage/groups", async (req, res) => {
   res.render("groupManager", {
-    groups: getGroups()
+    groups: await getGroups()
   });
 });
 
-app.get("/url/:group", (req, res) => {
+app.get("/url/:group", async (req, res) => {
   let group = req.params?.group;
-  if (!groupExists(group))
+  if (!(await groupExists(group)))
     return res.status(404).json('');
-  const url = getGroupURL(group);
+  const url = await getGroupURL(group);
   //alias pointing to another group
   if (url.startsWith("/sites/")) {
     group = url.replace("/sites/", '');
-    if (!groupExists(group))
+    if (!(await groupExists(group)))
       return res.status(400).send("Invalid group alias");
     //aliases cant point to other aliases; prevents recursive GET requests
-    if (getGroupURL(group).startsWith("/sites/"))
+    if ((await getGroupURL(group)).startsWith("/sites/"))
       return res.status(400).send("Illeagal recursive alias");
   }
   return res.json({ url: getGroupURL(group) });
 });
 
-app.post("/url/:group", (req, res) => {
+managementApp.post("/url/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!groupExists(group))
+  if (!(await groupExists(group)))
     return res.status(404).send("Group not found");
   let url = req.body?.url;
   if (!url || url === "default")
     url = defaultUrl;
-  setGroupUrl(group, url);
+  await setGroupUrl(group, url);
   res.status(200).redirect("/control/" + group);
 });
-app.get("/control/:group", (req, res) => {
+managementApp.get("/control/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!groupExists(group))
+  if (!(await groupExists(group)))
     return res.status(404).send("Group not found");
   res.render("control", {
     group
@@ -88,9 +107,9 @@ app.get("/control/:group", (req, res) => {
 app.get("/default", (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'default.html'));
 });
-app.get("/sites/:group", (req, res) => {
+app.get("/sites/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!groupExists(group))
+  if (!(await groupExists(group)))
     return res.status(404).send("Group not found");
   res.render("display", {
     apiUrl: "/url/" + group
@@ -98,8 +117,13 @@ app.get("/sites/:group", (req, res) => {
 });
 
 
-app.listen(PORT, (err) => {
+app.listen(PUBLIC_PORT, (err) => {
   if (err)
     return console.error(err);
-  console.log(`App running on port ${PORT}`);
+  console.log(`App running on port ${PUBLIC_PORT}`);
+});
+managementApp.listen(MANAGEMENT_PORT, (err) => {
+  if (err)
+    return console.error(err);
+  console.log(`Management app running on port ${MANAGEMENT_PORT}`);
 });
