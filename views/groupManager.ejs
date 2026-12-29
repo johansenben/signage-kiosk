@@ -6,10 +6,10 @@
   <title>Manage Groups</title>
 </head>
 <body>
-  <% Object.entries(groups).forEach(([name, url]) => { %>
+  <% Object.entries(groups).forEach(([name, groupData]) => { %>
     <div style="display:flex;gap:1rem">
       <span><%= name %></span>
-      <span><%= url %></span>
+      <span><%= groupData.url %></span>
       <form action="/groups/delete/<%= name %>" method="post"><button type="submit">DELETE</button></form>
       <a href="/control/<%= name %>">CONTROL</a>
       <!-- <a href="/sites/<%= name %>">VIEW</a> -->
