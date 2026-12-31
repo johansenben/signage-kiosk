@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
+import { trycatch } from './src/util.js';
 
 export const defaultUrl = "/default";
 
@@ -90,11 +91,9 @@ export const initDB = () => {
   groupSQL.setGroupURL = db.prepare("UPDATE groups SET url = ? WHERE name = ?");
   groupSQL.setScheduleType = db.prepare("UPDATE groups SET schedule_type = ? WHERE name = ?"); 
   groupSQL.deleteGroup = db.prepare("DELETE FROM groups WHERE name = ?");
-  //groupSQL.getGroupByID = db.prepare("SELECT * FROM groups WHERE group_id = ?");
 
   scheduleSQL.addSchedule = db.prepare("INSERT INTO SCHEDULES (url, group_id, schedule_type, day, time_type, time_start, duration, interval, interval_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
   scheduleSQL.getSchedules = db.prepare("SELECT * FROM schedules WHERE group_id = ?");
-  //scheduleSQL.getCurrentSchedules = db.prepare("SELECT * FROM schedules WHERE group_id = ? AND is_current_schedule(schedule_type, day, time_type, time_start, duration, interval, interval_end)");
   scheduleSQL.getCurrentSchedules = db.prepare(
     "SELECT *, minutes_since_start(schedule_type, day, time_type, time_start, duration, interval, interval_end) AS sinceStart "+
     "FROM schedules WHERE group_id = ? AND sinceStart != -1 "+
@@ -104,28 +103,9 @@ export const initDB = () => {
     "CASE schedule_type WHEN 'date' THEN 1 WHEN 'weekly' THEN 2 ELSE 3 END ASC" 
   ); 
 
-  // groupSQL.addGroup.run("x","y","schedule")
-  // scheduleSQL.addSchedule.run("/b",1,"weekly","2","interval",830,30,60,1440);
-  // scheduleSQL.addSchedule.run("/a",1,"date","2026-12-29","interval",830,30,60,1440);
-  // scheduleSQL.addSchedule.run("/b",1,"weekly","2","interval",831,30,60,1440);
-
-  // scheduleSQL.addSchedule.run("/x",1,"daily",null,"fixed",0,60,null,null);
-  // scheduleSQL.addSchedule.run("/x",1,"daily",null,"fixed",650,60,null,null);
-  // scheduleSQL.addSchedule.run("/x",1,"weekly",'1',"fixed",650,60,null,null);
-  // scheduleSQL.addSchedule.run("/x",1,"weekly",'2',"fixed",650,60,null,null);
-  console.log("\n\ncurrent\n", scheduleSQL.getCurrentSchedules.all(1))
-  //console.log("\n\nall\n", scheduleSQL.getSchedules.all(1))
-
 }
 
-export const addGroup = (name, url = "/default", schedule_type = "fixed") => {
-  try {
-    groupSQL.addGroup.run(name, url, schedule_type);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
+export const addGroup = (name, url = "/default", schedule_type = "fixed") => trycatch(() => groupSQL.addGroup.run(name, url, schedule_type))[0] !== undefined;
 export const getGroups = () => {
   try {
     const groups = groupSQL.getGroups.all();
@@ -184,26 +164,15 @@ export const getGroupURL = (groupName) => {
   if (group.schedule_type === "fixed")
     return getGroupByName(group)?.url ?? defaultUrl;
   const schedules = getCurrentSchedules(groupName);console.log(getCurrentSchedules(groupName));
-  // let url = defaultUrl;
-  // let timeSinceStart = -1;
-  // const now = new Date();
-  // const minutesSinceMidnight = (now.getHours() * 60) + now.getMinutes();
-  // for (let schedule of schedules) {
-    
-  //   if (schedule.time_type === "fixed") {//test
-  //     if (timeSinceStart === -1 || minutesSinceMidnight - schedule.time_start < timeSinceStart) {
-  //       url = schedule.url;
-  //       timeSinceStart = minutesSinceMidnight - schedule.time_start;
-  //       continue;
-  //     }
-  //     const timeSinceInt = (minutesSinceMidnight - schedule.time_start) % schedule.interval;
-  //     if (timeSinceStart === -1 || timeSinceInt < timeSinceStart) {
-  //       url = schedule.url;
-  //       timeSinceInt = timeSinceInt;
-  //       continue;
-  //     }
-  //   }
-  // }
-  // return url;
   return schedules[0]?.url ?? defaultUrl;
+}
+export const getAllSchedules = (groupName) => {
+  try {
+    const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
+    if (!groupID)
+      return undefined;
+    return scheduleSQL.getSchedules.all(groupID)
+  } catch (error) {console.error(error)
+    return undefined;
+  }
 }

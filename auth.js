@@ -1,7 +1,8 @@
-const fs = require("fs/promises")
+//const fs = require("fs/promises")
+import fs from "fs/promises";
 
-const hashPassword = (password) => password;
-const getUsers = async () => {
+export const hashPassword = (password) => password;
+export const getUsers = async () => {
   try {
     const content = await fs.readFile("data/users.json", 'utf8');
     return JSON.parse(content);
@@ -9,7 +10,7 @@ const getUsers = async () => {
     return {};
   }
 }
-const createUser = async (username, password, isAdmin) => {
+export const createUser = async (username, password, isAdmin) => {
   let users = await getUsers();
   if (users[username])
     return "User already exists";
@@ -22,34 +23,34 @@ const createUser = async (username, password, isAdmin) => {
   return undefined;
 }
 
-const requireLoggedIn = (req, res, next) => {
+export const requireLoggedIn = (req, res, next) => {
   next(); //todo
 }
-const requireNotLoggedIn = (req, res, next) => {
+export const requireNotLoggedIn = (req, res, next) => {
   next(); //todo
 }
-const requireAdminLoggedIn = (req, res, next) => {
+export const requireAdminLoggedIn = (req, res, next) => {
   next(); //todo
 }
-const requireNoUsers = async (req, res, next) => {
+export const requireNoUsers = async (req, res, next) => {
   if (Object.keys(await getUsers()).length === 0)
     return next();
   res.redirect("/login")
 }
-const newAdminIfNoUsers = async (req, res, next) => {
+export const newAdminIfNoUsers = async (req, res, next) => {
   if (Object.keys(await getUsers()).length === 0)
     return res.redirect("/new-first-admin");
   next();
 }
 
 //get
-const newFirstAdmin = (req, res) => {
+export const newFirstAdmin = (req, res) => {
   res.render("new-first-admin", {
 
   });
 }
 //post
-const createFirstAdmin = async (req, res) => {
+export const createFirstAdmin = async (req, res) => {
   const { username, password, confirmPassword } = req.body;
   if (password !== confirmPassword) 
     return res.status(400).send("Passwords don't match");
@@ -60,22 +61,22 @@ const createFirstAdmin = async (req, res) => {
     error
   });
 }
-const loginPage = (req, res) => {
+export const loginPage = (req, res) => {
   res.render("login", {
 
   });
 }
 
-const loginMiddleware = [ newAdminIfNoUsers, requireLoggedIn ]
-const adminLoginMiddleware = [ newAdminIfNoUsers, requireAdminLoggedIn ]
+export const loginMiddleware = [ newAdminIfNoUsers, requireLoggedIn ]
+export const adminLoginMiddleware = [ newAdminIfNoUsers, requireAdminLoggedIn ]
 
-module.exports = {
-  loginMiddleware,
-  adminLoginMiddleware,
-  newFirstAdmin,
-  createFirstAdmin,
-  requireNoUsers,
-  requireNotLoggedIn,
-  loginPage,
-  newAdminIfNoUsers
-}
+// module.exports = {
+//   loginMiddleware,
+//   adminLoginMiddleware,
+//   newFirstAdmin,
+//   createFirstAdmin,
+//   requireNoUsers,
+//   requireNotLoggedIn,
+//   loginPage,
+//   newAdminIfNoUsers
+// }

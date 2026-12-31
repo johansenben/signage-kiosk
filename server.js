@@ -1,16 +1,22 @@
-const express = require("express");
-const path = require('path');
-const fs = require("fs/promises");
-const { adminLoginMiddleware, newFirstAdmin, requireNoUsers, createFirstAdmin, requireNotLoggedIn, loginPage, newAdminIfNoUsers } = require("./auth");
-const session = require("express-session");
-const db = require("./database");
+//const express = require("express");
+import express from "express";
+//const path = require('path');
+import path from "path";
+//const fs = require("fs/promises");
+import { adminLoginMiddleware, newFirstAdmin, requireNoUsers, createFirstAdmin, requireNotLoggedIn, loginPage, newAdminIfNoUsers } from "./auth.js";
+import session from "express-session";
+import { initDB, addGroup, groupExists, deleteGroup, getGroups, getGroupURL, setGroupURL, getGroupByName, getAllSchedules, setScheduleType } from "./database.js";
+import { fileURLToPath } from 'node:url';
 
-db.initDB();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+initDB();
 // addGroup("b")
 //db.deleteGroup("a")
-console.log(db.getGroups())
+//console.log(db.getGroups())
 // console.log(getGroupByName("c"))
-console.log(db.getGroupURL('x'))
+//console.log(db.getGroupURL('x'))
 
 const PUBLIC_PORT = 5001;
 const MANAGEMENT_PORT = 5002;
@@ -45,27 +51,27 @@ managementApp.use(
 
 managementApp.post("/groups/add", async (req, res) => {
   const group = req.body?.group;
-  if (!group || db.groupExists(group))
+  if (!group || groupExists(group))
     return res.status(400).send("Can't add group");
-  db.addGroup(group);
+  addGroup(group);
   res.redirect("/manage/groups");
 });
 managementApp.post("/groups/delete/:group", (req, res) => {
   const group = req.params?.group;
-  db.deleteGroup(group);
+  deleteGroup(group);
   res.redirect("/manage/groups");
 });
 managementApp.get("/manage/groups", adminLoginMiddleware, async (req, res) => {
   res.render("groupManager", {
-    groups: db.getGroups()
+    groups: getGroups()
   });
 });
 
 app.get("/url/:group", async (req, res) => {
   let group = req.params?.group;
-  if (!db.groupExists(group))
+  if (!groupExists(group))
     return res.status(404).json('');
-  const url = db.getGroupURL(group);
+  const url = getGroupURL(group);
   //alias pointing to another group
   if (url.startsWith("/sites/")) {
     group = url.replace("/sites/", '');
@@ -75,26 +81,34 @@ app.get("/url/:group", async (req, res) => {
     if ((await getGroupURL(group)).startsWith("/sites/"))
       return res.status(400).send("Illeagal recursive alias");
   }
-  return res.json({ url: db.getGroupURL(group) });
+  return res.json({ url: getGroupURL(group) });
 });
 
 managementApp.post("/url/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!db.groupExists(group))
+  if (!groupExists(group))
     return res.status(404).send("Group not found");
   let url = req.body?.url;
   if (!url || url === "default")
-    url = defaultUrl;
-  db.setGroupURL(group, url);
+    url = db.defaultUrl;
+  setGroupURL(group, url);
   res.status(200).redirect("/control/" + group);
 });
 managementApp.get("/control/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!db.groupExists(group))
+  if (!groupExists(group))
     return res.status(404).send("Group not found");
   res.render("control", {
-    group
+    group: getGroupByName(group),
+    schedule: getAllSchedules(group)
   });
+});
+managementApp.post("/schedule-type/:group/:type", (req, res) => {
+  const { group, type } = req.params;
+  if (!group || !type || !groupExists(group) || !["fixed", "schedule"].includes(type))
+    return res.status(404).send("couldn't set group schedule type");
+  setScheduleType(group, type);
+  res.redirect("/control/" + group);
 });
 
 
@@ -106,7 +120,7 @@ app.get("/default", (req, res) => {
 });
 app.get("/sites/:group", async (req, res) => {
   const group = req.params?.group;
-  if (!db.groupExists(group))
+  if (!groupExists(group))
     return res.status(404).send("Group not found");
   res.render("display", {
     apiUrl: "/url/" + group

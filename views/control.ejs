@@ -6,9 +6,72 @@
   <title>Control <%= group %></title>
 </head>
 <body>
-  <form action="/url/<%= group %>" method="post">
-      <input type="text" name="url" id="url">
+  <% if (group.schedule_type === "fixed") { %>
+    <form action="/schedule-type/<%= group.name %>/schedule" method="post"><button type="submit">Change to schedule mode</button></form>
+    <form action="/url/<%= group.name %>" method="post">
+      <input type="text" name="url" id="url" value="<%= group.url %>">
       <button type="submit">update</button>
     </form>
+  <% } else { %>
+    <form action="/schedule-type/<%= group.name %>/fixed" method="post"><button type="submit">Change to fixed URL mode</button></form>
+    <pre><%= JSON.stringify(schedule, null, 2) %></pre>
+    <form action="/schedule/<%= group.name %>" method="post" class="schedule-form">
+      <style>
+        .hidden {
+          display: none;
+        }
+        .schedule-form:has(#schedule-type-weekly:checked) .schedule-type-weekly-block {
+          display: block
+        }
+        .schedule-form:has(#schedule-type-date:checked) .schedule-type-date-block {
+          display: block
+        }
+        .schedule-form:has(#time-type-fixed:checked) .time-type-fixed-block {
+          display: block
+        }
+        .schedule-form:has(#time-type-interval:checked) .time-type-interval-block {
+          display: block
+        }
+      </style>
+      <h2>Add a scheduled URL change</h2>
+      <div style="display: flex">
+        <label>Daily: <input type="radio" name="schedule_type" id="schedule-type-daily" checked></label>
+        <label>Weekly: <input type="radio" name="schedule_type" id="schedule-type-weekly"></label>
+        <label>Date: <input type="radio" name="schedule_type" id="schedule-type-date"></label>
+      </div>
+      <div class="schedule-type-weekly-block hidden">
+        <select id="weekday" name="weekday" required>
+          <option value="" disabled selected>Select a day</option>
+          <option value="0">Sunday</option>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+        </select>
+      </div>
+      <div class="schedule-type-date-block hidden">
+        <input type="date" name="date" id="date">
+      </div>
+      <div style="display: flex">
+        <label>Fixed: <input type="radio" name="time_type" id="time-type-fixed" checked></label>
+        <label>Interval: <input type="radio" name="time_type" id="time-type-interval"></label>
+      </div>
+      <div class="time-type-fixed-block hidden">
+        <input type="time" name="" id="">
+      </div>
+      <div class="time-type-interval-block hidden">
+        <input type="text">
+      </div>
+
+      <!-- <input type="datetime" name="" id="">
+      <input type="date" name="" id="">
+      <input type="datetime-local" name="" id="">
+      <input type="month" name="" id="">
+      <input type="time" name="" id="">
+      <input type="week" name="" id=""> -->
+    </form>
+  <% } %>
 </body>
 </html>
