@@ -1,14 +1,14 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
-import { trycatch } from './src/util.js';
+import { tryCatch } from './util.js';
 
 export const defaultUrl = "/default";
 
 const db = new Database("data/database.db");
-db.pragma('journal_mode = WAL'); // Recommended for better performance
-db.pragma('foreign_keys = ON');  // Enforce foreign key constraints
+db.pragma("journal_mode = WAL"); // Recommended for better performance
+db.pragma("foreign_keys = ON");  // Enforce foreign key constraints
 
-db.function('regexp', { deterministic: true }, (regex, text) => {
+db.function("regexp", { deterministic: true }, (regex, text) => {
   if (text === null) return 0;
   return new RegExp(regex).test(String(text)) ? 1 : 0;
 });
@@ -105,74 +105,54 @@ export const initDB = () => {
 
 }
 
-export const addGroup = (name, url = "/default", schedule_type = "fixed") => trycatch(() => groupSQL.addGroup.run(name, url, schedule_type))[0] !== undefined;
-export const getGroups = () => {
-  try {
-    const groups = groupSQL.getGroups.all();
-    return Object.fromEntries(groups.map(({ name, url, schedule_type }) => [name, { url, schedule_type }]))
-  } catch (error) {
-    return [];
-  }
-}
-export const getGroupByName = (name) => {
-  try {
-    return groupSQL.getGroupByName.get(name);
-  } catch (error) {
-    return undefined;
-  }
-}
+export const addGroup = (name, url = "/default", schedule_type = "fixed") => tryCatch(() => groupSQL.addGroup.run(name, url, schedule_type))[0] !== undefined;
+export const getGroups = () => tryCatch(() => {
+  const groups = groupSQL.getGroups.all();
+  return Object.fromEntries(groups.map(({ name, url, schedule_type }) => [name, { url, schedule_type }]))
+})[0] ?? [];
+export const getGroupByName = (name) => tryCatch(() => groupSQL.getGroupByName.get(name))[0];
 export const groupExists = (name) => getGroupByName(name) !== undefined;
+export const setGroupURL = (name, newURL) => tryCatch(() => groupSQL.setGroupURL.run(newURL, name))[1] === undefined;
+export const setScheduleType = (name, scheduleType) => tryCatch(() => groupSQL.setScheduleType.run(scheduleType, name))[1] === undefined;
+export const deleteGroup = (name) => tryCatch(() => groupSQL.deleteGroup.run(name))[1] === undefined;
 
-export const setGroupURL = (name, newURL) => {
-  try {
-    groupSQL.setGroupURL.run(newURL, name);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
-export const setScheduleType = (name, scheduleType) => {
-  try {
-    groupSQL.setScheduleType.run(scheduleType, name);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
-export const deleteGroup = (name) => {
-  try {
-    groupSQL.deleteGroup.run(name);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
-
-const getCurrentSchedules = (groupName) => {
-  try {
-    const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
-    if (!groupID)
-      return [];
-    return scheduleSQL.getCurrentSchedules.all(groupID) ?? [];
-  } catch (error) {
+const getCurrentSchedules = (groupName) => tryCatch(() => {
+  const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
+  if (!groupID)
     return [];
-  }
-}
+  return scheduleSQL.getCurrentSchedules.all(groupID) ?? [];
+})[0] ?? [];
+//   {
+//   try {
+//     const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
+//     if (!groupID)
+//       return [];
+//     return scheduleSQL.getCurrentSchedules.all(groupID) ?? [];
+//   } catch (error) {
+//     return [];
+//   }
+// }
 
 export const getGroupURL = (groupName) => {
   const group = getGroupByName(groupName);
   if (group.schedule_type === "fixed")
     return getGroupByName(group)?.url ?? defaultUrl;
-  const schedules = getCurrentSchedules(groupName);console.log(getCurrentSchedules(groupName));
+  const schedules = getCurrentSchedules(groupName);
   return schedules[0]?.url ?? defaultUrl;
 }
-export const getAllSchedules = (groupName) => {
-  try {
-    const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
-    if (!groupID)
-      return undefined;
-    return scheduleSQL.getSchedules.all(groupID)
-  } catch (error) {console.error(error)
+export const getAllSchedules = (groupName) => tryCatch(() => {
+  const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
+  if (!groupID)
     return undefined;
-  }
-}
+  return scheduleSQL.getSchedules.all(groupID);
+})[0];
+//   {
+//   try {
+//     const groupID = groupSQL.getGroupByName.get(groupName)?.group_id;
+//     if (!groupID)
+//       return undefined;
+//     return scheduleSQL.getSchedules.all(groupID)
+//   } catch (error) {console.error(error)
+//     return undefined;
+//   }
+// }
